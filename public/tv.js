@@ -149,7 +149,9 @@ function renderClasses() {
     info.forEach(x => { if (x.over) x.sp.style.fontSize = Math.max(x.base * 0.6, x.base * x.ratio * 0.96) + 'px'; });
   };
   const dots = p => pagesN > 1 ? `<div class="pdots">${[...Array(pagesN).keys()].map(i => `<i${i === p ? ' class="on"' : ''}></i>`).join('')}</div>` : '';
-  const paint = () => { host.innerHTML = `<div class="ctrack">${panel(pg)}</div>` + dots(pg); };
+  // страницы лежат друг над другом в одной ячейке сетки: переход — это только прозрачность
+  const layer = (p, on) => `<div class="cpg${on ? ' on' : ''}">${panel(p)}</div>`;
+  const paint = () => { host.innerHTML = `<div class="cstage">${layer(pg, true)}</div>` + dots(pg); };
   // шаг 1: рисуем полными названиями; шаг 2: если хоть одно не помещается — этот предмет сокращаем везде
   shortKeys = new Set();
   paint();
@@ -160,34 +162,31 @@ function renderClasses() {
   // шаг 3: в клетке всегда две строки — предмет и уточнение (учитель, примечание). Если название не влезает,
   // уменьшаем шрифт только в этой клетке, но не меньше 60% от обычного: переносить на третью строку нельзя.
   fitFonts(host);
-  // карусель: следующая страница готовится заранее (за секунду до поворота), а при повороте
-  // двигается только дорожка. Перерисовки всей таблицы нет: после поворота старая страница просто убирается.
+  // плавный переход: следующая страница готовится заранее (за секунду до смены) поверх текущей,
+  // невидимая; в момент смены она проявляется, а старая убирается. Сдвига и пустого кадра нет.
   if (pagesN > 1) {
     let cur = pg;
     const prepare = () => {
-      const track = host.querySelector('.ctrack'), next = (cur + 1) % pagesN;
-      track.insertAdjacentHTML('beforeend', panel(next));
-      const added = track.lastElementChild;
+      const stage = host.querySelector('.cstage'), next = (cur + 1) % pagesN;
+      stage.insertAdjacentHTML('beforeend', layer(next, false));
+      const added = stage.lastElementChild;
       // на новой странице могут быть длинные названия: сокращаем их так же, как на первой
       const fresh = [...added.querySelectorAll('.c .ct > span[data-key]')]
         .filter(sp => sp.scrollWidth > sp.clientWidth + 1 && !shortKeys.has(sp.dataset.key)).map(sp => sp.dataset.key);
-      if (fresh.length) { fresh.forEach(k => shortKeys.add(k)); added.outerHTML = panel(next); }
-      fitFonts(track.lastElementChild);
+      if (fresh.length) { fresh.forEach(k => shortKeys.add(k)); added.outerHTML = layer(next, false); }
+      fitFonts(stage.lastElementChild);
     };
     const turn = () => {
       clsBusy = true;
-      const track = host.querySelector('.ctrack'), next = (cur + 1) % pagesN;
+      const stage = host.querySelector('.cstage'), next = (cur + 1) % pagesN;
       host.querySelectorAll('.pdots i').forEach((i, k) => i.classList.toggle('on', k === next));
-      track.getBoundingClientRect(); // фиксируем начальное положение, чтобы анимация пошла сразу
-      track.classList.add('slide');
-      track.style.transform = 'translateX(-100%)';
+      stage.lastElementChild.getBoundingClientRect(); // фиксируем стартовое состояние, чтобы переход пошёл сразу
+      stage.lastElementChild.classList.add('on');
       clsSlideEnd = setTimeout(() => {
-        track.firstElementChild.remove();
-        track.classList.remove('slide');
-        track.style.transform = '';
+        stage.firstElementChild.remove();
         cur = next; clsPage = next; clsBusy = false;
         clsTimer = setTimeout(cycle, 11000);
-      }, 650);
+      }, 900);
     };
     const cycle = () => { prepare(); clsTimer = setTimeout(turn, 1000); };
     clsTimer = setTimeout(cycle, 11000);

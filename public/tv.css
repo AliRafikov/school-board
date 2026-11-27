@@ -85,9 +85,10 @@ body.no-bells .mid { grid-template-columns: 14vw 1fr 0; }
 .pdots { position:absolute; right:3vw; bottom:.2vh; display:flex; gap:.4vw; }
 .classes { position:relative; }
 /* карусель расписания: страницы стоят рядом, track сдвигается */
-.ctrack { grid-column:1 / -1; display:flex; min-width:0; overflow:hidden; will-change:transform; }
-.ctrack.slide { transition:transform .6s cubic-bezier(.25,.75,.35,1); }
-.cpanel { flex:0 0 100%; min-width:0; display:grid; grid-template-columns:2.2vw 1fr 2.2vw; gap:.4vw; }
+.cstage { grid-column:1 / -1; display:grid; min-width:0; }
+.cpg { grid-area:1 / 1; min-width:0; opacity:0; transition:opacity .9s ease; will-change:opacity; }
+.cpg.on { opacity:1; }
+.cpanel { min-width:0; display:grid; grid-template-columns:2.2vw 1fr 2.2vw; gap:.4vw; }
 .pdots i { width:.6vw; height:.6vw; border-radius:50%; background:#c6c8cf; } .pdots i.on { background:var(--red); }
 
 .c.chg { font-weight:800; box-shadow:inset .35vw 0 0 var(--red); }
