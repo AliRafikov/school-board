@@ -872,7 +872,7 @@ async function viewMenu() {
       <div id="menuMsg" style="margin-top:8px"></div></div>
     <div class="card"><h2>Чередование недель и показ</h2>
       <div class="row" style="align-items:flex-end">
-        <label class="f">Понедельник, с которого начинается неделя 2<input type="date" id="mW2" value="${esc(st.week2_monday)}"></label>
+        <label class="f">Понедельник первой недели меню<input type="date" id="mW1" value="${esc(st.week1_monday)}"></label>
         <label class="f">Секунд на экране меню<input type="number" id="mSec" min="5" max="120" value="${st.rotate_seconds}" style="width:110px"></label>
         ${canEdit ? '<button class="btn" id="mSave" type="button">Сохранить</button>' : ''}
       </div>
@@ -899,7 +899,7 @@ async function viewMenu() {
   if (save) save.onclick = async () => {
     const sm = document.getElementById('mSetMsg');
     try {
-      await api('PUT', '/api/admin/menu/settings', { week2_monday: document.getElementById('mW2').value, rotate_seconds: Number(document.getElementById('mSec').value) });
+      await api('PUT', '/api/admin/menu/settings', { week1_monday: document.getElementById('mW1').value, rotate_seconds: Number(document.getElementById('mSec').value) });
       msg(sm, 'Сохранено', 'ok');
     } catch (e) { msg(sm, e.message); }
   };

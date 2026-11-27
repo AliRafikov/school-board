@@ -522,7 +522,7 @@ async function adminApi(req, res, p, url, user) {
       menu: row ? row.data : null,
       today: cur.menu || null,
       todayIso: cur.today,
-      week2_monday: getSetting('menu_week2_monday'),
+      week1_monday: getSetting('menu_week1_monday'),
       rotate_seconds: Number(getSetting('menu_rotate_seconds')) || 15
     });
   }
@@ -547,12 +547,12 @@ async function adminApi(req, res, p, url, user) {
   }
   if (p === '/api/admin/menu/settings' && m === 'PUT') {
     if (!need('schedule')) return;
-    const b = await readJSON(req), before = { week2_monday: getSetting('menu_week2_monday'), rotate_seconds: getSetting('menu_rotate_seconds') };
+    const b = await readJSON(req), before = { week1_monday: getSetting('menu_week1_monday'), rotate_seconds: getSetting('menu_rotate_seconds') };
     const upd = {};
-    if ('week2_monday' in b) {
-      const v = String(b.week2_monday || '');
+    if ('week1_monday' in b) {
+      const v = String(b.week1_monday || '');
       if (!validDate(v) || new Date(v + 'T12:00:00Z').getUTCDay() !== 1) return fail(res, 400, 'Укажите понедельник в формате ГГГГ-ММ-ДД');
-      upd.menu_week2_monday = v;
+      upd.menu_week1_monday = v;
     }
     if ('rotate_seconds' in b) upd.menu_rotate_seconds = String(clampInt(b.rotate_seconds, 5, 120, 15));
     for (const [k, v] of Object.entries(upd)) {

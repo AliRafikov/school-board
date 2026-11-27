@@ -165,7 +165,8 @@ function renderBells() {
 function renderMenu() {
   const m = S && S.menu;
   $('menuDate').textContent = m ? `${m.weekday}, ${m.date.split('-').reverse().join('.')} · неделя ${m.week}` : '';
-  $('menuList').innerHTML = m ? m.meals.map(ml => `<div class="mm"><b>${esc(ml.meal)}</b><span>${ml.items.map(esc).join(' · ')}</span></div>`).join('') : '';
+  // каждый приём пищи: название в начале абзаца и блюда; длинный хвост обрезаем, чтобы не залезать на таблицу уроков
+  $('menuList').innerHTML = m ? m.meals.map(ml => `<div class="mm"><p class="mt"><b class="mh">${esc(ml.meal.toUpperCase())}</b>${ml.items.map(esc).join(' · ')}</p></div>`).join('') : '';
   rotateMenu();
 }
 // Смена: сначала звонки, потом меню, и так по кругу через menuSeconds. Без меню показываем только звонки.
