@@ -97,6 +97,7 @@ let shortKeys = new Set(); // предметы, которые везде пок
 let fontsChecked = false;
 function renderClasses() {
   clearTimeout(clsTimer);
+  $('classes').classList.remove('dip'); // снимаем затухание: сюда попадаем после него или при обычном обновлении
   // шрифт грузится с задержкой: замер до загрузки даёт неверную ширину, поэтому повторяем после неё
   if (!fontsChecked && document.fonts) { fontsChecked = true; document.fonts.ready.then(() => renderClasses()); }
   const now = schoolNow(S.tz), day = now.day;
@@ -154,7 +155,8 @@ function renderClasses() {
     const fits = () => sp.scrollWidth <= sp.clientWidth + 1;
     while (!fits() && fs > base * 0.6) { fs *= 0.96; sp.style.fontSize = fs + 'px'; }
   });
-  if (pagesN > 1) clsTimer = setTimeout(() => { clsPage++; renderClasses(); }, 12000);
+  // смена страницы: таблица плавно гаснет, потом перерисовывается и проявляется
+  if (pagesN > 1) clsTimer = setTimeout(() => { clsPage++; $('classes').classList.add('dip'); clsTimer = setTimeout(renderClasses, 450); }, 12000);
 }
 
 function renderBells() {

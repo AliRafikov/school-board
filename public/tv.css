@@ -84,6 +84,8 @@ body.no-bells .mid { grid-template-columns: 14vw 1fr 0; }
 .c.chg { background:var(--red-bg); color:var(--red); }
 .pdots { position:absolute; right:3vw; bottom:.2vh; display:flex; gap:.4vw; }
 .classes { position:relative; }
+.classes { transition:opacity .45s ease; }
+.classes.dip { opacity:0; }
 .pdots i { width:.6vw; height:.6vw; border-radius:50%; background:#c6c8cf; } .pdots i.on { background:var(--red); }
 
 .c.chg { font-weight:800; box-shadow:inset .35vw 0 0 var(--red); }
