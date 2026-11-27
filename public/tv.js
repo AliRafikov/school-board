@@ -140,6 +140,14 @@ function renderClasses() {
     }).join('');
     return `<div class="cpanel">${gut}<div class="cols" style="grid-template-columns:repeat(${part.length},1fr)">${cols}</div>${gut}</div>`;
   };
+  // шаг 3: уменьшаем шрифт только в тех клетках, где название не влезает (не меньше 60% от обычного)
+  const fitFonts = root => root.querySelectorAll('.c .ct > span[data-key]').forEach(sp => {
+    sp.style.fontSize = '';
+    const base = parseFloat(getComputedStyle(sp).fontSize);
+    let fs = base;
+    const fits = () => sp.scrollWidth <= sp.clientWidth + 1;
+    while (!fits() && fs > base * 0.6) { fs *= 0.96; sp.style.fontSize = fs + 'px'; }
+  });
   const dots = p => pagesN > 1 ? `<div class="pdots">${[...Array(pagesN).keys()].map(i => `<i${i === p ? ' class="on"' : ''}></i>`).join('')}</div>` : '';
   const paint = () => { host.innerHTML = `<div class="ctrack">${panel(pg)}</div>` + dots(pg); };
   // шаг 1: рисуем полными названиями; шаг 2: если хоть одно не помещается — этот предмет сокращаем везде
@@ -151,24 +159,34 @@ function renderClasses() {
   if (fresh.length) { fresh.forEach(k => shortKeys.add(k)); paint(); }
   // шаг 3: в клетке всегда две строки — предмет и уточнение (учитель, примечание). Если название не влезает,
   // уменьшаем шрифт только в этой клетке, но не меньше 60% от обычного: переносить на третью строку нельзя.
-  host.querySelectorAll('.c .ct > span[data-key]').forEach(sp => {
-    sp.style.fontSize = '';
-    const base = parseFloat(getComputedStyle(sp).fontSize);
-    let fs = base;
-    const fits = () => sp.scrollWidth <= sp.clientWidth + 1;
-    while (!fits() && fs > base * 0.6) { fs *= 0.96; sp.style.fontSize = fs + 'px'; }
-  });
-  // карусель: следующая страница выезжает справа, текущая уезжает влево, без пустой паузы
-  if (pagesN > 1) clsTimer = setTimeout(() => {
-    clsBusy = true;
-    const track = host.querySelector('.ctrack'), next = (pg + 1) % pagesN;
-    track.insertAdjacentHTML('beforeend', panel(next));
-    host.querySelectorAll('.pdots i').forEach((i, k) => i.classList.toggle('on', k === next));
-    track.getBoundingClientRect(); // фиксируем начальное положение, чтобы анимация пошла
-    track.classList.add('slide');
-    track.style.transform = 'translateX(-100%)';
-    clsSlideEnd = setTimeout(() => { clsPage = next; clsBusy = false; renderClasses(); }, 800);
-  }, 12000);
+  fitFonts(host);
+  // карусель: следующая страница заранее готовится справа и выезжает; старая уезжает влево.
+  // Перерисовки всей таблицы нет: после поворота просто убираем старую страницу.
+  if (pagesN > 1) {
+    let cur = pg;
+    const slide = () => {
+      clsBusy = true;
+      const track = host.querySelector('.ctrack'), next = (cur + 1) % pagesN;
+      track.insertAdjacentHTML('beforeend', panel(next));
+      // на новой странице могут быть длинные названия: сокращаем их так же, как на первой
+      const fresh = [...track.lastElementChild.querySelectorAll('.c .ct > span[data-key]')]
+        .filter(sp => sp.scrollWidth > sp.clientWidth + 1 && !shortKeys.has(sp.dataset.key)).map(sp => sp.dataset.key);
+      if (fresh.length) { fresh.forEach(k => shortKeys.add(k)); track.lastElementChild.outerHTML = panel(next); }
+      fitFonts(track.lastElementChild);
+      host.querySelectorAll('.pdots i').forEach((i, k) => i.classList.toggle('on', k === next));
+      track.getBoundingClientRect(); // фиксируем начальное положение, чтобы анимация пошла сразу
+      track.classList.add('slide');
+      track.style.transform = 'translateX(-100%)';
+      clsSlideEnd = setTimeout(() => {
+        track.firstElementChild.remove();
+        track.classList.remove('slide');
+        track.style.transform = '';
+        cur = next; clsPage = next; clsBusy = false;
+        clsTimer = setTimeout(slide, 12000);
+      }, 650);
+    };
+    clsTimer = setTimeout(slide, 12000);
+  }
 }
 
 function renderBells() {

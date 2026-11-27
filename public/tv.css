@@ -86,7 +86,7 @@ body.no-bells .mid { grid-template-columns: 14vw 1fr 0; }
 .classes { position:relative; }
 /* карусель расписания: страницы стоят рядом, track сдвигается */
 .ctrack { grid-column:1 / -1; display:flex; min-width:0; overflow:hidden; }
-.ctrack.slide { transition:transform .7s cubic-bezier(.4,0,.2,1); }
+.ctrack.slide { transition:transform .6s cubic-bezier(.25,.75,.35,1); }
 .cpanel { flex:0 0 100%; min-width:0; display:grid; grid-template-columns:2.2vw 1fr 2.2vw; gap:.4vw; }
 .pdots i { width:.6vw; height:.6vw; border-radius:50%; background:#c6c8cf; } .pdots i.on { background:var(--red); }
 
