@@ -164,7 +164,6 @@ function renderBells() {
 // Меню столовой на сегодня: блюда по приёмам пищи, названия через точку — чтобы поместилось в боковую полосу
 function renderMenu() {
   const m = S && S.menu;
-  $('menuDate').textContent = m ? `${m.weekday}, ${m.date.split('-').reverse().join('.')} · неделя ${m.week}` : '';
   // каждый приём пищи: название в начале абзаца и блюда; длинный хвост обрезаем, чтобы не залезать на таблицу уроков
   $('menuList').innerHTML = m ? m.meals.map(ml => `<div class="mm"><p class="mt"><b class="mh">${esc(ml.meal.toUpperCase())}</b>${ml.items.map(esc).join(' · ')}</p></div>`).join('') : '';
   rotateMenu();

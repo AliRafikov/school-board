@@ -53,7 +53,6 @@ body.tv.dark .bl i { border-color:#4a4f5c; } body.tv.dark .bhead { color:#5d6372
 /* меню столовой на сегодня: вместо звонков в той же боковой полосе, в том же стиле */
 .bellsCard { overflow:hidden; }
 #menuPane { min-height:0; }
-.mdate { color:var(--dim); font-weight:600; font-size:1.05vw; margin:0 0 .6vh; }
 .mm { margin:0 0 .8vh; }
 .mh { font-size:1.1vw; font-weight:800; color:var(--red); margin-right:.4vw; }
 .mt { margin:0; font-size:.98vw; line-height:1.3; color:var(--dim); display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
