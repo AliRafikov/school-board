@@ -172,8 +172,8 @@ function renderMenu() {
 let menuTimer = null, menuSec = 0, menuShown = 'bells';
 function showPane(which) {
   menuShown = which;
-  $('bellsPane').hidden = which !== 'bells';
-  $('menuPane').hidden = which !== 'menu';
+  $('bellsPane').classList.toggle('off', which !== 'bells');
+  $('menuPane').classList.toggle('off', which !== 'menu');
 }
 function rotateMenu() {
   const has = !!(S && S.menu && S.menu.meals && S.menu.meals.length);
@@ -363,6 +363,16 @@ async function showCenter() {
 
 // Маленькие баннеры с QR-кодами: по два на экране, если их больше — листаются
 let bannerKey = '';
+// Плавная смена содержимого: новый слой проявляется поверх, старый гаснет и убирается
+function swapLayer(box, html) {
+  const next = document.createElement('div');
+  next.className = 'bsw';
+  next.innerHTML = html;
+  box.appendChild(next);
+  next.querySelectorAll('video').forEach(v => { v.muted = true; v.play().catch(() => {}); });
+  requestAnimationFrame(() => requestAnimationFrame(() => next.classList.add('on')));
+  [...box.children].forEach(c => { if (c !== next) { c.classList.remove('on'); setTimeout(() => c.remove(), 1000); } });
+}
 function showBanners() {
   clearTimeout(bTimer);
   const list = (S.look && S.look.banners === false) ? [] : S.carousel.filter(i => i.place === 'banner' && (i.kind === 'image' || i.kind === 'video') && eligible(i));
@@ -372,8 +382,7 @@ function showBanners() {
   const base = staticNow() ? 0 : bIdx;                  // статичный режим: всегда первые два баннера
   const show = [0, 1].slice(0, Math.min(2, list.length)).map(k => list[(base + k) % list.length]);
   const key = show.map(x => x.url).join('|');
-  if (key !== bannerKey) { bannerKey = key; $('banners').innerHTML = show.map(x => x.kind === 'video' ? `<video src="${esc(x.url)}" muted loop autoplay playsinline></video>` : `<img src="${esc(x.url)}" alt="${esc(x.title)}">`).join('');
-    $('banners').querySelectorAll('video').forEach(v => { v.muted = true; v.play().catch(() => {}); }); }
+  if (key !== bannerKey) { bannerKey = key; swapLayer($('banners'), show.map(x => x.kind === 'video' ? `<video src="${esc(x.url)}" muted loop autoplay playsinline></video>` : `<img src="${esc(x.url)}" alt="${esc(x.title)}">`).join('')); }
   if (list.length > 2 && !staticNow()) { bIdx += 2; bTimer = setTimeout(showBanners, 12000); }
 }
 

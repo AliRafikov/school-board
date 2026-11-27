@@ -27,7 +27,10 @@ body.tv.dark .bl i { border-color:#4a4f5c; } body.tv.dark .bhead { color:#5d6372
 .subs .none { margin:auto; padding:1.5vw; text-align:center; color:var(--dim); font-size:1.3vw; }
 .subs .pg { margin-top:auto; padding:.4vw 1.3vw .7vw; font-size:.9vw; color:var(--dim); text-align:right; }
 
-.banners { display:grid; grid-template-columns:1fr; gap:1.2vh; align-content:center; justify-items:center; }
+.banners { position:relative; height:calc(48vh + 1.2vh); }
+/* слой с картинками: при смене старый гаснет, новый проявляется */
+.bsw { position:absolute; inset:0; display:grid; grid-template-columns:1fr; gap:1.2vh; align-content:center; justify-items:center; opacity:0; transition:opacity .9s ease; }
+.bsw.on { opacity:1; }
 .banners[hidden] { display:none; }
 .banners img, .banners video { width:min(100%, 24vh); aspect-ratio:1/1; object-fit:cover; background:var(--panel); border-radius:1.2vw; box-shadow:0 .2vw .8vw rgba(0,0,0,.15); display:block; }
 
@@ -40,7 +43,7 @@ body.tv.dark .bl i { border-color:#4a4f5c; } body.tv.dark .bhead { color:#5d6372
 .cempty img { height:60%; opacity:.9; }
 .center .cl { z-index:1; }
 
-.bellsCard { padding:.4vh .6vw 0; min-height:0; }
+.bellsCard { padding:.4vh .6vw 0; min-height:0; position:relative; }
 .bellsCard h2 { margin:0 0 .6vh; font-size:1.75vw; white-space:nowrap; font-weight:800; }
 .bhead { display:flex; justify-content:space-between; font-size:1.5vw; font-weight:700; color:#a6aab3; margin-bottom:.8vh; }
 .bl { display:flex; align-items:baseline; gap:.5vw; font-size:1.3vw; padding:.2vh .4vw; white-space:nowrap; border-radius:.6vw; font-variant-numeric:tabular-nums; }
@@ -52,7 +55,9 @@ body.tv.dark .bl i { border-color:#4a4f5c; } body.tv.dark .bhead { color:#5d6372
 
 /* меню столовой на сегодня: вместо звонков в той же боковой полосе, в том же стиле */
 .bellsCard { overflow:hidden; }
-#menuPane { min-height:0; }
+#bellsPane, #menuPane { transition:opacity .8s ease; }
+#menuPane { position:absolute; top:0; left:0; right:0; padding:.4vh .6vw 0; }
+#bellsPane.off, #menuPane.off { opacity:0; pointer-events:none; }
 .mm { margin:0 0 .8vh; }
 .mh { font-size:1.1vw; font-weight:800; color:var(--red); margin-right:.4vw; }
 .mt { margin:0; font-size:.98vw; line-height:1.3; color:var(--dim); }
