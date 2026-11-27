@@ -95,21 +95,19 @@ let clsPage = 0, clsTimer = null;
 
 let shortKeys = new Set(); // предметы, которые везде показываем сокращённо
 let fontsChecked = false;
-let clsBusy = false, clsSlideEnd = null;
 function renderClasses() {
   clearTimeout(clsTimer);
-  // пока таблица едет на следующую страницу, не перерисовываем её: поворот доводим до конца
-  if (clsBusy) { clsTimer = setTimeout(renderClasses, 800); return; }
   // шрифт грузится с задержкой: замер до загрузки даёт неверную ширину, поэтому повторяем после неё
   if (!fontsChecked && document.fonts) { fontsChecked = true; document.fonts.ready.then(() => renderClasses()); }
-  const now = schoolNow(S.tz), day = now.day, host = $('classes');
+  const now = schoolNow(S.tz), day = now.day;
   // каникулы: вместо уроков название и дата возвращения (экран не пустой)
-  if (S.holiday) { clsPage = 0; host.innerHTML = holidayHtml(S.holiday); return; }
+  if (S.holiday) { clsPage = 0; $('classes').innerHTML = holidayHtml(S.holiday); return; }
   // в воскресенье уроков нет: расписание понедельника на выходной не показываем
-  if (now.day > 5) { clsPage = 0; host.innerHTML = '<div class="empty">Выходной</div>'; return; }
+  if (now.day > 5) { clsPage = 0; $('classes').innerHTML = '<div class="empty">Выходной</div>'; return; }
   const list = S.classes, MAXC = 8;
-  if (!list.length) { host.innerHTML = '<div class="empty">Расписание пока не загружено. Его заполняет администратор в панели.</div>'; return; }
+  if (!list.length) { $('classes').innerHTML = '<div class="empty">Расписание пока не загружено. Его заполняет администратор в панели.</div>'; return; }
   const pagesN = Math.ceil(list.length / MAXC), per = Math.ceil(list.length / pagesN), pg = clsPage % pagesN;
+  const part = list.slice(pg * per, (pg + 1) * per);
   // на экране дата сегодня (или завтра, если сегодня воскресенье): замены этой даты уже внутри расписания
   const ov = (S.overlay || {})[now.day > 5 ? S.tomorrow : S.today] || {};
   const cancelledN = new Set(S.bells.filter(b => b.cancelled && !b.meal).map(b => b.n));
@@ -121,9 +119,7 @@ function renderClasses() {
   const maxN = Math.max(1, ...list.flatMap(c => lessonsOf(c).map(l => l.n)));
   const ns = [...Array(maxN).keys()].map(i => i + 1);
   const gut = `<div class="gut"><div class="cn">0</div><div class="ls" style="grid-template-rows:repeat(${maxN},minmax(0,1fr))">${ns.map(n => `<span>${n}</span>`).join('')}</div></div>`;
-  // одна страница таблицы: номера уроков слева и справа, колонки классов посередине
-  const panel = p => {
-    const part = list.slice(p * per, (p + 1) * per);
+  const draw = () => {
     const cols = part.map(c => {
       const by = Object.fromEntries(lessonsOf(c).map(l => [l.n, l]));
       return `<div class="col" style="grid-template-rows:auto 1fr"><div class="cn">${esc(c)}</div><div class="ls" style="grid-template-rows:repeat(${maxN},minmax(0,1fr))">` +
@@ -138,59 +134,27 @@ function renderClasses() {
           return `<div class="c${l.was ? ' chg' : ''}"><div class="ct"><span data-key="${esc2(nm.key)}">${esc(text)}</span>${det ? `<em>${det}</em>` : ''}</div><b>${esc(roomText(sr.room, sr.subject))}</b></div>`;
         }).join('') + '</div></div>';
     }).join('');
-    return `<div class="cpanel">${gut}<div class="cols" style="grid-template-columns:repeat(${part.length},1fr)">${cols}</div>${gut}</div>`;
+    $('classes').innerHTML = gut + `<div class="cols" style="grid-template-columns:repeat(${part.length},1fr)">${cols}</div>` + gut +
+      (pagesN > 1 ? `<div class="pdots">${[...Array(pagesN).keys()].map(i => `<i${i === pg ? ' class="on"' : ''}></i>`).join('')}</div>` : '');
   };
-  // шаг 3: уменьшаем шрифт только в тех клетках, где название не влезает (не меньше 60% от обычного)
-  const fitFonts = root => {
-    const spans = [...root.querySelectorAll('.c .ct > span[data-key]')];
-    spans.forEach(sp => { sp.style.fontSize = ''; });
-    // все замеры сразу (один пересчёт вёрстки), затем записи: иначе браузер пересчитывает всё на каждой клетке
-    const info = spans.map(sp => ({ sp, base: parseFloat(getComputedStyle(sp).fontSize), over: sp.scrollWidth > sp.clientWidth + 1, ratio: sp.clientWidth / sp.scrollWidth }));
-    info.forEach(x => { if (x.over) x.sp.style.fontSize = Math.max(x.base * 0.6, x.base * x.ratio * 0.96) + 'px'; });
-  };
-  const dots = p => pagesN > 1 ? `<div class="pdots">${[...Array(pagesN).keys()].map(i => `<i${i === p ? ' class="on"' : ''}></i>`).join('')}</div>` : '';
-  // страницы лежат друг над другом в одной ячейке сетки: переход — это только прозрачность
-  const layer = (p, on) => `<div class="cpg${on ? ' on' : ''}">${panel(p)}</div>`;
-  const paint = () => { host.innerHTML = `<div class="cstage">${layer(pg, true)}</div>` + dots(pg); };
   // шаг 1: рисуем полными названиями; шаг 2: если хоть одно не помещается — этот предмет сокращаем везде
   shortKeys = new Set();
-  paint();
+  draw();
   const over = new Set();
-  host.querySelectorAll('.c .ct > span[data-key]').forEach(sp => { if (sp.scrollWidth > sp.clientWidth + 1) over.add(sp.dataset.key); });
+  $('classes').querySelectorAll('.c .ct > span[data-key]').forEach(sp => { if (sp.scrollWidth > sp.clientWidth + 1) over.add(sp.dataset.key); });
   const fresh = [...over].filter(k => !shortKeys.has(k));
-  if (fresh.length) { fresh.forEach(k => shortKeys.add(k)); paint(); }
+  if (fresh.length) { fresh.forEach(k => shortKeys.add(k)); draw(); }
   // шаг 3: в клетке всегда две строки — предмет и уточнение (учитель, примечание). Если название не влезает,
   // уменьшаем шрифт только в этой клетке, но не меньше 60% от обычного: переносить на третью строку нельзя.
-  fitFonts(host);
-  // плавный переход: следующая страница готовится заранее (за секунду до смены) поверх текущей,
-  // невидимая; в момент смены она проявляется, а старая убирается. Сдвига и пустого кадра нет.
-  if (pagesN > 1) {
-    let cur = pg;
-    const prepare = () => {
-      const stage = host.querySelector('.cstage'), next = (cur + 1) % pagesN;
-      stage.insertAdjacentHTML('beforeend', layer(next, false));
-      const added = stage.lastElementChild;
-      // на новой странице могут быть длинные названия: сокращаем их так же, как на первой
-      const fresh = [...added.querySelectorAll('.c .ct > span[data-key]')]
-        .filter(sp => sp.scrollWidth > sp.clientWidth + 1 && !shortKeys.has(sp.dataset.key)).map(sp => sp.dataset.key);
-      if (fresh.length) { fresh.forEach(k => shortKeys.add(k)); added.outerHTML = layer(next, false); }
-      fitFonts(stage.lastElementChild);
-    };
-    const turn = () => {
-      clsBusy = true;
-      const stage = host.querySelector('.cstage'), next = (cur + 1) % pagesN;
-      host.querySelectorAll('.pdots i').forEach((i, k) => i.classList.toggle('on', k === next));
-      stage.lastElementChild.getBoundingClientRect(); // фиксируем стартовое состояние, чтобы переход пошёл сразу
-      stage.lastElementChild.classList.add('on');
-      clsSlideEnd = setTimeout(() => {
-        stage.firstElementChild.remove();
-        cur = next; clsPage = next; clsBusy = false;
-        clsTimer = setTimeout(cycle, 11000);
-      }, 900);
-    };
-    const cycle = () => { prepare(); clsTimer = setTimeout(turn, 1000); };
-    clsTimer = setTimeout(cycle, 11000);
-  }
+  const host = $('classes');
+  host.querySelectorAll('.c .ct > span[data-key]').forEach(sp => {
+    sp.style.fontSize = '';
+    const base = parseFloat(getComputedStyle(sp).fontSize);
+    let fs = base;
+    const fits = () => sp.scrollWidth <= sp.clientWidth + 1;
+    while (!fits() && fs > base * 0.6) { fs *= 0.96; sp.style.fontSize = fs + 'px'; }
+  });
+  if (pagesN > 1) clsTimer = setTimeout(() => { clsPage++; renderClasses(); }, 12000);
 }
 
 function renderBells() {
