@@ -13,6 +13,7 @@ const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || '0.0.0.0';                       // на сервере: 127.0.0.1 (снаружи доступ только через Caddy)
 const PUBLIC = path.join(__dirname, 'public');
 const M = require('./lib/media');
+const MN = require('./lib/menu');
 
 // ---- какая версия кода сейчас работает ----
 // STARTED — момент запуска процесса; код на диске новее запуска значит, что сервер надо перезапустить.
@@ -495,7 +496,7 @@ async function adminApi(req, res, p, url, user) {
   if (p === '/api/admin/media/upload' && m === 'POST') {
     if (!need('media')) return;
     let buf;
-    try { buf = await readBody(req, M.MAX_VIDEO + 1024); } catch (e) { return fail(res, 413, 'Файл слишком большой (видео — до 30 МБ)'); }
+    try { buf = await readBody(req, Math.max(M.MAX_IMAGE, M.MAX_VIDEO, M.MAX_PDF) + 1024); } catch (e) { return fail(res, 413, 'Файл слишком большой (видео и презентации — до 200 МБ, картинки — до 50 МБ)'); }
     try {
       const row = await M.saveMedia({ buf, user,
         name: decodeURIComponent(String(req.headers['x-file-name'] || '')), title: decodeURIComponent(String(req.headers['x-file-title'] || '')),
@@ -509,6 +510,55 @@ async function adminApi(req, res, p, url, user) {
     if (!Array.isArray(b.ids)) return fail(res, 400, 'Нужен список ids');
     b.ids.forEach((id, i) => db.prepare('UPDATE media SET sort=? WHERE id=?').run(i + 1, Number(id)));
     audit({ user, action: 'media_reordered', target: 'Медиатека' });
+    S.bump();
+    return json(res, 200, { ok: true });
+  }
+  // --- меню столовой (файл JSON из админки) ---
+  if (p === '/api/admin/menu' && m === 'GET') {
+    if (!need('schedule')) return;
+    const row = MN.getMenu(), cur = S.getState();
+    return json(res, 200, {
+      file: row ? { name: row.source_name, uploaded_by: row.uploaded_by, uploaded_at: row.uploaded_at } : null,
+      menu: row ? row.data : null,
+      today: cur.menu || null,
+      todayIso: cur.today,
+      week2_monday: getSetting('menu_week2_monday'),
+      rotate_seconds: Number(getSetting('menu_rotate_seconds')) || 15
+    });
+  }
+  if (p === '/api/admin/menu' && m === 'POST') {
+    if (!need('schedule')) return;
+    const b = await readJSON(req);
+    let menu;
+    try { menu = MN.parseMenu(b); } catch (e) { if (e instanceof MN.MenuError) return fail(res, 400, e.message); throw e; }
+    const name = decodeURIComponent(String(req.headers['x-file-name'] || ''));
+    MN.saveMenu({ menu, sourceName: name, user });
+    audit({ user, action: 'menu_uploaded', target: menu.title, now: `${menu.cycle} нед., ${menu.weeks.reduce((n, w) => n + w.days.length, 0)} дн.` + (name ? `, файл ${name}` : '') });
+    S.bump();
+    return json(res, 201, { ok: true, cycle: menu.cycle });
+  }
+  if (p === '/api/admin/menu' && m === 'DELETE') {
+    if (!need('schedule')) return;
+    if (!MN.getMenu()) return fail(res, 404, 'Меню не загружено');
+    MN.deleteMenu();
+    audit({ user, action: 'menu_deleted', target: 'Меню столовой' });
+    S.bump();
+    return json(res, 200, { ok: true });
+  }
+  if (p === '/api/admin/menu/settings' && m === 'PUT') {
+    if (!need('schedule')) return;
+    const b = await readJSON(req), before = { week2_monday: getSetting('menu_week2_monday'), rotate_seconds: getSetting('menu_rotate_seconds') };
+    const upd = {};
+    if ('week2_monday' in b) {
+      const v = String(b.week2_monday || '');
+      if (!validDate(v) || new Date(v + 'T12:00:00Z').getUTCDay() !== 1) return fail(res, 400, 'Укажите понедельник в формате ГГГГ-ММ-ДД');
+      upd.menu_week2_monday = v;
+    }
+    if ('rotate_seconds' in b) upd.menu_rotate_seconds = String(clampInt(b.rotate_seconds, 5, 120, 15));
+    for (const [k, v] of Object.entries(upd)) {
+      const was = before[k.replace('menu_', '')];
+      if (String(v) !== String(was)) { setSetting(k, v); audit({ user, action: 'menu_settings_changed', target: k, was, now: v }); }
+    }
     S.bump();
     return json(res, 200, { ok: true });
   }

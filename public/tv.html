@@ -25,10 +25,18 @@
       <div class="cempty"><img id="logoBig" alt="" hidden></div>
     </section>
     <aside class="bellsCard">
-      <h2>Расписание звонков:</h2>
-      <div class="bnote" id="bnote" hidden></div>
-      <div class="bhead"><span>урок</span><span>время</span></div>
-      <div id="bells"></div>
+      <!-- расписание звонков и меню столовой на сегодня меняются по очереди (если меню загружено) -->
+      <div id="bellsPane">
+        <h2>Расписание звонков:</h2>
+        <div class="bnote" id="bnote" hidden></div>
+        <div class="bhead"><span>урок</span><span>время</span></div>
+        <div id="bells"></div>
+      </div>
+      <div id="menuPane" hidden>
+        <h2>Меню на сегодня:</h2>
+        <div class="bnote mdate" id="menuDate"></div>
+        <div id="menuList"></div>
+      </div>
     </aside>
   </main>
   <section class="classes" id="classes"></section>

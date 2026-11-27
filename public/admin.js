@@ -183,7 +183,7 @@ function systemTabs() {
 
 // вкладки внутри «Расписания»: постоянное расписание и звонки
 function scheduleTabs() {
-  return `<nav class="chips" aria-label="Разделы расписания">${[['', 'Расписание'], ['calls', 'Звонки']].map(([k, l]) => `<a class="chip" href="#schedule${k ? '/' + k : ''}" ${k === sub ? 'aria-current="page"' : ''}>${l}</a>`).join('')}</nav>`;
+  return `<nav class="chips" aria-label="Разделы расписания">${[['', 'Расписание'], ['calls', 'Звонки'], ['menu', 'Меню']].map(([k, l]) => `<a class="chip" href="#schedule${k ? '/' + k : ''}" ${k === sub ? 'aria-current="page"' : ''}>${l}</a>`).join('')}</nav>`;
 }
 
 function shell(title, bodyHtml, actionsHtml = '') {
@@ -332,7 +332,7 @@ async function mountMedia() {
     <h2 style="margin:28px 0 12px;font-size:20px">Постеры и видео</h2>
     <div class="card"><div class="f" style="margin-bottom:12px"><span class="muted small" style="font-weight:600">Где показывать новые файлы</span>
       <div class="zones" role="radiogroup" aria-label="Где показывать">${PLACES.map(([v, l], i) => `<label class="zonepick"><input type="radio" name="place" value="${v}" ${i === 0 ? 'checked' : ''}>${zoneIcon(v)}<span>${l}</span></label>`).join('')}</div></div>
-      <label class="drop" id="drop" for="fileIn">Перетащите сюда файлы или нажмите, чтобы выбрать<br><span class="small">Картинки JPG и PNG, презентации PDF, видео MP4 до 30 МБ</span></label>
+      <label class="drop" id="drop" for="fileIn">Перетащите сюда файлы или нажмите, чтобы выбрать<br><span class="small">Картинки JPG и PNG до 50 МБ, презентации PDF и видео MP4 до 200 МБ</span></label>
       <div class="row" style="margin-top:10px"><button class="btn" id="dirBtn" type="button">Загрузить папку</button><span class="muted small">Все подходящие файлы из папки загрузятся по очереди.</span></div>
       <input type="file" id="fileIn" accept=".jpg,.jpeg,.png,.pdf,.mp4,image/jpeg,image/png,application/pdf,video/mp4" multiple hidden>
       <input type="file" id="dirIn" webkitdirectory multiple hidden><div id="um" style="margin-top:10px"></div></div>
@@ -542,7 +542,7 @@ async function viewHelp() {
 
     <h2>Постеры и ролики</h2>
     <ul>
-      <li>Картинки (JPG, PNG), презентации (PDF) и видео (MP4 до 30 МБ) загружаются во вкладке «Объявления и постеры», блок «Постеры и ролики».</li>
+      <li>Картинки (JPG, PNG до 50 МБ), презентации (PDF до 200 МБ) и видео (MP4 до 200 МБ) загружаются во вкладке «Объявления и постеры», блок «Постеры и ролики».</li>
       <li><b>Где показывать</b>: на весь экран, в центре экрана или маленьким баннером. Маленький баннер может быть картинкой или видео. Видео всегда идёт без звука, зациклено.</li>
       <li><b>Длительность видео</b> определяется при загрузке. Ролик на весь экран идёт до конца.</li>
       <li><b>Только на переменах</b> — файл на весь экран не показывается на уроках.</li>
@@ -845,6 +845,66 @@ async function viewSubs() {
 }
 
 // ---------- звонки: сдвиг на сегодня, звонки на дату, действующие изменения ----------
+// Меню столовой: загрузка файла JSON, настройки чередования недель и просмотр
+async function viewMenu() {
+  const st = await api('GET', '/api/admin/menu');
+  const canEdit = me.can.schedule;
+  const DAYS = ['Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота', 'Воскресенье'];
+  const dStr = iso => iso ? iso.split('-').reverse().join('.') : '';
+  const fileLine = st.menu
+    ? `Загружено: <b>${esc(st.menu.title)}</b> · файл ${esc(st.file.name || '—')} · ${esc(st.file.uploaded_by)}, ${fmtDT(st.file.uploaded_at)}`
+    : 'Меню ещё не загружено. На экране пока показываются только звонки.';
+  const todayLine = st.today
+    ? `<p style="margin-top:0"><b>${dStr(st.todayIso)}, ${esc(st.today.weekday)}, неделя ${st.today.week}</b></p>
+       <ul>${st.today.meals.map(ml => `<li><b>${esc(ml.meal)}:</b> ${ml.items.map(esc).join(', ')}</li>`).join('')}</ul>`
+    : `<p class="muted" style="margin-top:0">Сегодня меню нет (выходной или дня нет в меню). На экране показываются только звонки.</p>`;
+  const weeksHtml = st.menu ? st.menu.weeks.map(w => `<h3 style="margin:14px 0 6px;font-size:15px">Неделя ${w.week}</h3>` +
+    w.days.map(d => `<details style="margin:4px 0"><summary>${DAYS[d.wd]}</summary><ul>${d.meals.map(ml => `<li><b>${esc(ml.meal)}:</b> ${ml.items.map(i => esc(i.name)).join(', ')}</li>`).join('')}</ul></details>`).join('')).join('') : '';
+
+  shell('Меню столовой', `
+    <div class="card"><h2>Файл меню</h2>
+      <p class="muted small" style="margin-top:0">Загрузите файл меню в формате JSON. Новый файл заменяет предыдущее меню целиком. На экране меню показывается в боковой полосе, по очереди со звонками, только на текущий день.</p>
+      <div>${fileLine}</div>
+      <div class="row" style="margin-top:12px">
+        ${canEdit ? '<label class="btn primary" for="menuIn" style="cursor:pointer">Загрузить файл меню</label><input type="file" id="menuIn" accept=".json,application/json" hidden>' : ''}
+        ${canEdit && st.menu ? '<button class="btn danger" id="menuDel" type="button">Удалить меню</button>' : ''}
+      </div>
+      <div id="menuMsg" style="margin-top:8px"></div></div>
+    <div class="card"><h2>Чередование недель и показ</h2>
+      <div class="row" style="align-items:flex-end">
+        <label class="f">Понедельник, с которого начинается неделя 2<input type="date" id="mW2" value="${esc(st.week2_monday)}"></label>
+        <label class="f">Секунд на экране меню<input type="number" id="mSec" min="5" max="120" value="${st.rotate_seconds}" style="width:110px"></label>
+        ${canEdit ? '<button class="btn" id="mSave" type="button">Сохранить</button>' : ''}
+      </div>
+      <div id="mSetMsg" style="margin-top:8px"></div></div>
+    <div class="card"><h2>Сегодня на экране</h2>${todayLine}</div>
+    ${st.menu ? `<div class="card"><h2>Всё меню</h2>${weeksHtml}</div>` : ''}`);
+  if (!canEdit) document.querySelectorAll('button, input').forEach(b => { b.disabled = true; });
+
+  const mm = document.getElementById('menuMsg');
+  const inp = document.getElementById('menuIn');
+  if (inp) inp.onchange = async () => {
+    const f = inp.files[0]; if (!f) return;
+    let obj;
+    try { obj = JSON.parse(await f.text()); } catch { return msg(mm, 'Файл не читается как JSON. Проверьте, что это файл меню.'); }
+    try { await api('POST', '/api/admin/menu', obj, { 'X-File-Name': encodeURIComponent(f.name) }); render(); }
+    catch (e) { msg(mm, e.message); }
+  };
+  const del = document.getElementById('menuDel');
+  if (del) del.onclick = async () => {
+    if (!confirm('Удалить меню столовой? На экране оно пропадёт.')) return;
+    try { await api('DELETE', '/api/admin/menu'); render(); } catch (e) { msg(mm, e.message); }
+  };
+  const save = document.getElementById('mSave');
+  if (save) save.onclick = async () => {
+    const sm = document.getElementById('mSetMsg');
+    try {
+      await api('PUT', '/api/admin/menu/settings', { week2_monday: document.getElementById('mW2').value, rotate_seconds: Number(document.getElementById('mSec').value) });
+      msg(sm, 'Сохранено', 'ok');
+    } catch (e) { msg(sm, e.message); }
+  };
+}
+
 async function viewCalls() {
   const sch = await api('GET', '/api/admin/schedule');
   const canEdit = me.can.schedule;
@@ -1208,6 +1268,7 @@ async function render() {
       sub = cur[0];
       await cur[3]();
     } else if (view === 'schedule' && sub === 'calls') await viewCalls();
+    else if (view === 'schedule' && sub === 'menu') await viewMenu();
     else await VIEWS[view]();
   } catch (e) { if (me) shell('Ошибка', `<div class="msg err">${esc(e.message)}</div>`); }
 }

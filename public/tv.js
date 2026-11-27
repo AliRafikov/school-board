@@ -161,6 +161,31 @@ function renderBells() {
   const note = $('bnote'); note.textContent = S.bellsNote || ''; note.hidden = !S.bellsNote;
   $('bells').innerHTML = S.bells.map(b => `<div class="bl${b.was ? ' chg' : ''}${b.cancelled ? ' off' : ''}" data-s="${esc(b.start)}" data-e="${esc(b.end)}"><span>${b.meal ? esc(b.title.toUpperCase()) : b.n}${b.label ? `<small>${esc(b.label.replace(/\s*классов?|\s*классы/i, ' кл'))}</small>` : ''}</span><i></i><span>${b.cancelled ? 'отменён' : `${t0(b.start)}–${t0(b.end)}`}</span></div>`).join('');
 }
+// Меню столовой на сегодня: блюда по приёмам пищи, названия через точку — чтобы поместилось в боковую полосу
+function renderMenu() {
+  const m = S && S.menu;
+  $('menuDate').textContent = m ? `${m.weekday}, ${m.date.split('-').reverse().join('.')} · неделя ${m.week}` : '';
+  $('menuList').innerHTML = m ? m.meals.map(ml => `<div class="mm"><b>${esc(ml.meal)}</b><span>${ml.items.map(esc).join(' · ')}</span></div>`).join('') : '';
+  rotateMenu();
+}
+// Смена: сначала звонки, потом меню, и так по кругу через menuSeconds. Без меню показываем только звонки.
+let menuTimer = null, menuSec = 0, menuShown = 'bells';
+function showPane(which) {
+  menuShown = which;
+  $('bellsPane').hidden = which !== 'bells';
+  $('menuPane').hidden = which !== 'menu';
+}
+function rotateMenu() {
+  const has = !!(S && S.menu && S.menu.meals && S.menu.meals.length);
+  const sec = (S && S.menuSeconds) || 15;
+  if (!has) { clearInterval(menuTimer); menuTimer = null; showPane('bells'); return; }
+  if (!menuTimer || menuSec !== sec) {
+    clearInterval(menuTimer); menuSec = sec;
+    showPane('bells');
+    menuTimer = setInterval(() => showPane(menuShown === 'bells' ? 'menu' : 'bells'), sec * 1000);
+  }
+}
+
 // Логотип: на тёмном фоне (тёмная тема или ночной экран) — тёмный логотип, если он загружен
 const darkBg = () => !!S && (S.theme === 'dark' || inNightWindow());
 const logoSrc = () => (darkBg() && S.logoDark) || S.logo || '';
@@ -217,7 +242,7 @@ function renderUrgent() {
   el.querySelector('.un').textContent = view.note;
 }
 
-function renderAll() { showBanners(); renderClasses(); renderBells(); renderBrand(); tick(); }
+function renderAll() { showBanners(); renderClasses(); renderBells(); renderMenu(); renderBrand(); tick(); }
 
 // Статичный экран: на уроках (если включено в настройках) или весь день (если включено «держать»)
 let lastStatic = null, lastNight = null;
